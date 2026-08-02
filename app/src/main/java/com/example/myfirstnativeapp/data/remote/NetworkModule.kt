@@ -4,6 +4,7 @@ import com.example.myfirstnativeapp.BuildConfig
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import okhttp3.Dns
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -57,13 +58,19 @@ object NetworkModule {
      * families, so a caller's ordering is advisory at best. Filtering is decisive.
      * The `ifEmpty` keeps genuinely IPv6-only networks working.
      *
-     * Worth knowing: this was necessary but not sufficient on the machine it was
-     * written on. With IPv6 out of the way the failure changed from
-     * `ConnectException` to `SocketException: Connection reset` — a raw TCP connect
-     * to the same IP on :443 succeeds, but the TLS handshake is reset, which is the
-     * signature of SNI-based filtering somewhere on that network. Images from
-     * raw.githubusercontent.com load on the same device, so it is specific to this
-     * host, not general connectivity. Nothing in the app can route around that.
+     * Necessary but not sufficient on the machine it was written on: with IPv6 out
+     * of the way the failure became `SocketException: Connection reset`. What is
+     * established about that second failure, as opposed to guessed:
+     *
+     * - a raw TCP connect to the same IPv4 address on :443 succeeds
+     * - Chrome on the same emulator loads the same URL and renders the JSON
+     * - images from raw.githubusercontent.com load in this app, over OkHttp
+     * - a browser-identifying `User-Agent` changes nothing
+     *
+     * So it is specific to this host, from this client, on this network. The
+     * leading explanation is something inspecting the TLS SNI and resetting, which
+     * Chrome sidesteps because it encrypts it — but that is a hypothesis, not a
+     * measurement, and no app-side change has moved it.
      */
     private val ipv4FirstDns = object : Dns {
         override fun lookup(hostname: String): List<InetAddress> {
@@ -72,8 +79,27 @@ object NetworkModule {
         }
     }
 
+    /**
+     * Identify the app rather than shipping OkHttp's default `User-Agent`, which is
+     * literally "okhttp/5.4.0".
+     *
+     * Added while chasing the connection reset above, on the theory that Cloudflare
+     * was rejecting an unrecognised client. It made no difference — the reset
+     * happens during the handshake, before any header is sent, so it could not have.
+     * Kept anyway: naming your client is the courteous thing to do against a free
+     * public API, and it makes your traffic identifiable in their logs.
+     */
+    private val userAgentInterceptor = Interceptor { chain ->
+        chain.proceed(
+            chain.request().newBuilder()
+                .header("User-Agent", USER_AGENT)
+                .build(),
+        )
+    }
+
     private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
         .dns(ipv4FirstDns)
+        .addInterceptor(userAgentInterceptor)
         .addInterceptor(loggingInterceptor)
         .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -87,4 +113,5 @@ object NetworkModule {
         .create(PokeApi::class.java)
 
     private const val TIMEOUT_SECONDS = 20L
+    private const val USER_AGENT = "MyFirstNativeApp/1.0 (Android; Pokedex learning project)"
 }
