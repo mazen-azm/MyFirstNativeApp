@@ -215,26 +215,64 @@ colour, and that pill becomes invisible. Only running the screen showed it.
 
 ### Goal
 
-Replace `SampleData` with a real API behind a repository, with a ViewModel exposing
-state through `StateFlow`, plus loading and error handling. Proper MVVM.
+Replace `SampleData` with a real API behind a repository, with ViewModels exposing
+state through `StateFlow`, plus loading and error handling — **without changing the
+UI written in Week 1.**
 
-**`ui/` is off-limits** except where a screen swaps its data source for a state
-object. Any pressure to reshape a composable means the Week 1 seam was wrong.
+### What was built
 
-### Plan
-
-| Step | Work |
+| Step | Delivered |
 |---|---|
-| 8 | Retrofit, Moshi, OkHttp logging, lifecycle-viewmodel-compose |
-| 9 | DTOs mirroring the real JSON |
+| 8 | Retrofit 3 · Moshi · OkHttp logging interceptor · lifecycle-viewmodel-compose |
+| 9 | DTOs mirroring the wire format |
 | 10 | `PokeApi` — Retrofit interface with `suspend` functions |
-| 11 | Mappers, DTO → domain, including id extraction from the url |
-| 12 | `PokemonRepository` returning a typed `Result` |
+| 11 | Mappers: DTO → domain, id extraction, unit conversion |
+| 12 | `PokemonRepository` returning `Result<T>` with a sealed `DataError` |
 | 13 | ViewModels + a sealed `UiState` (Loading / Success / Error) |
-| 14 | Wire the screens — **the diff that matters** |
+| 14 | Route composables connecting state to the Week 1 screens |
 | 15 | Loading, error and empty states with retry |
-| 16 | Pagination *(stretch)* |
-| 17 | Hilt *(stretch)* |
+
+### The result
+
+The Week 1 UI was not modified. Not "barely modified" — not modified:
+
+```
+$ git diff --stat <end-of-week-1> -- app/src/main/java/.../ui/ .../navigation/
+ navigation/AppNavigation.kt | 30 ++++++++--------------
+ 1 file changed, 10 insertions(+), 20 deletions(-)
+```
+
+`PokemonListScreen`, `PokemonDetailScreen`, `PokemonCard`, `TypePill`, `StatBar` and
+the type palette are byte-identical. `AppNavigation.kt` is the only existing file
+touched, and it got *smaller*.
+
+That was possible because of two Week 1 decisions. The screens took plain values and
+emitted plain lambdas, so new `Route` composables could sit above them and collect a
+`StateFlow` without the screens learning that a network exists. And the detail
+destination already resolved an id rather than receiving an object — so
+`SampleData.findById` became a ViewModel fetch on one line.
+
+### Decisions worth defending
+
+**A sealed `UiState`, not three fields.** `isLoading` / `data` / `error` as separate
+values permits "loading and errored at once", which no screen can render. A sealed
+interface makes it unrepresentable and forces every `when` to be exhaustive.
+Riverpod's `AsyncValue` is the same idea.
+
+**Errors are typed, not strings.** `DataError.Network`, `DataError.Http(code)`,
+`DataError.Unexpected` — because they lead to different UI. No connection deserves a
+retry button; a 404 does not. Nothing above the repository ever sees an exception.
+
+**A page loads its details concurrently.** The list endpoint returns names and urls
+only, so twenty detail requests follow. They run together inside `coroutineScope`,
+not one after another, and cancel as a group if the caller goes away.
+
+**Moshi with Kotlin reflection, not Gson.** Gson will leave a non-null Kotlin field
+null and the crash surfaces far from the cause. Moshi's Kotlin adapter fails at
+parse time, naming the field.
+
+**Manual construction, no Hilt.** DI is worth adding when wiring by hand becomes
+annoying. It has not yet.
 
 ### Endpoints
 
@@ -243,16 +281,12 @@ GET  https://pokeapi.co/api/v2/pokemon?limit=20&offset=0    → name + url only,
 GET  https://pokeapi.co/api/v2/pokemon/{id}                 → types, stats, sprites
 ```
 
-The list endpoint returns **no images**. The id is extracted from each item's url
-and the artwork URL is built locally — 1 request instead of 21. That decision is
-already baked into `Pokemon.imageUrl`.
+The list endpoint returns **no images**. The id is extracted from each item's url and
+the artwork URL built locally — 1 request instead of 21. That decision was already
+baked into `Pokemon.imageUrl` in Week 1.
 
-### The measure of success
-
-Not "the app fetches from the network." That is easy. The measure is that the
-Step 14 diff touches **only how each screen receives data** — card layout, stat
-bars, type pills and the detail header identical to Week 1, with the diffstat to
-prove it.
+Heights come back in decimetres and weights in hectograms. The mapper converts; the
+domain model only ever speaks metres and kilograms.
 
 ---
 
@@ -262,9 +296,24 @@ prove it.
 ./gradlew testDebugUnitTest
 ```
 
-13 JVM tests covering the model's computed properties, the sample data's shape, and
-the colour contrast rule. Two of them exist because they caught real bugs:
+29 JVM tests, no emulator and no server required.
+
+| Suite | Covers |
+|---|---|
+| `PokemonTest` | Computed properties on the domain model |
+| `SampleDataTest` | Shape of the Week 1 fixture |
+| `TypeColorTest` | Contrast rule across all 18 types |
+| `PokemonMapperTest` | id extraction, unit conversion, unknown types and stats |
+| `PokemonListViewModelTest` | Loading → Success, typed failures, retry |
+
+Several exist because they caught real bugs rather than to raise a number:
 
 - number formatting is pinned to `Locale.ROOT`, so `#001` does not render as `#٠٠١`
   on an Arabic device
-- every type's label is asserted to clear 4.5:1 contrast
+- every type's label is asserted to clear 4.5:1 contrast, after a guessed luminance
+  threshold put white text on pale lavender
+- `extractId` returns null rather than throwing, because it depends on the shape of
+  someone else's url
+
+The ViewModel tests run against a fake `PokeApi`. That they can run at all is the
+repository boundary paying for itself.
