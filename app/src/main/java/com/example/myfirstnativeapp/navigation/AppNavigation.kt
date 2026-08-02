@@ -1,16 +1,14 @@
 package com.example.myfirstnativeapp.navigation
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.example.myfirstnativeapp.data.SampleData
-import com.example.myfirstnativeapp.ui.PokemonDetailScreen
-import com.example.myfirstnativeapp.ui.PokemonListScreen
+import com.example.myfirstnativeapp.ui.PokemonDetailRoute
+import com.example.myfirstnativeapp.ui.PokemonListRoute
 
 /**
  * Route names in one place, so a typo is a compile error rather than a screen
@@ -45,8 +43,7 @@ fun AppNavigation(
         startDestination = Routes.LIST,
     ) {
         composable(route = Routes.LIST) {
-            PokemonListScreen(
-                pokemons = SampleData.pokemons,
+            PokemonListRoute(
                 onPokemonClick = { pokemonId ->
                     navController.navigate(Routes.detail(pokemonId))
                 },
@@ -70,20 +67,13 @@ fun AppNavigation(
             // (or Parcelable, which costs boilerplate), so the idiom is: pass the
             // id, let the destination resolve it.
             //
-            // That constraint is a gift here. This lookup is the *only* line that
-            // knows where a Pokemon comes from. In Week 2 it becomes a ViewModel
-            // fetching from the API, and the detail screen above it does not
-            // change at all — because it already receives a resolved object.
-            val pokemon = pokemonId?.let(SampleData::findById)
-
-            if (pokemon == null) {
-                // Unreachable with hardcoded data — the ids come from the list we
-                // just rendered. Week 2 replaces this with a real error state,
-                // because then the id can come from a deep link or a failed fetch.
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            } else {
-                PokemonDetailScreen(
-                    pokemon = pokemon,
+            // Week 1 resolved it with SampleData.findById. Week 2 resolves it with
+            // a ViewModel and a network call. This is the only line that changed —
+            // PokemonDetailScreen never knew where its Pokemon came from, so it
+            // did not have to.
+            if (pokemonId != null) {
+                PokemonDetailRoute(
+                    pokemonId = pokemonId,
                     // The system back gesture is handled by NavHost already; this
                     // is for the arrow in the header.
                     onBack = { navController.popBackStack() },
