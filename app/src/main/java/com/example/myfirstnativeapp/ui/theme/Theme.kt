@@ -36,8 +36,11 @@ private val LightColorScheme = lightColorScheme(
 @Composable
 fun MyFirstNativeAppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    // Off on purpose. Dynamic colour (Android 12+) derives the scheme from the
+    // user's wallpaper, which would override the palette below on every modern
+    // device. Every screen here is already tinted by Pokémon type, and a chrome
+    // colour that shifts per user would fight those tints.
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {

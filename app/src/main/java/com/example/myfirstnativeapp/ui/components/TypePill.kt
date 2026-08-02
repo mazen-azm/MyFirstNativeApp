@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myfirstnativeapp.model.PokemonType
@@ -29,10 +30,16 @@ import com.example.myfirstnativeapp.ui.theme.onColor
 fun TypePill(
     type: PokemonType,
     modifier: Modifier = Modifier,
+    // Defaults to the type's own colours, which is right on a neutral surface
+    // like a card. On the detail header — which is *itself* painted in the
+    // primary type's colour — the primary pill would be colour-on-colour and
+    // vanish. That screen overrides these instead of the pill guessing.
+    containerColor: Color = type.color,
+    contentColor: Color = type.onColor,
 ) {
     Text(
         text = type.label,
-        color = type.onColor,
+        color = contentColor,
         style = MaterialTheme.typography.labelSmall,
         modifier = modifier
             // ORDER MATTERS, and this is the single biggest trap coming from
@@ -45,7 +52,7 @@ fun TypePill(
             // In Flutter this ordering is visible in the tree —
             // Container(color:) wrapping Padding() is obviously different from the
             // reverse. Here both orders are one chained call, and both compile.
-            .background(color = type.color, shape = RoundedCornerShape(percent = 50))
+            .background(color = containerColor, shape = RoundedCornerShape(percent = 50))
             .padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
