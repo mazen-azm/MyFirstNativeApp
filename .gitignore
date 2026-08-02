@@ -15,4 +15,8 @@
 local.properties
 
 # Local tooling state
-.claude/settings.local.json
+/.claude/
+
+# Local planning notes — every root .md except the README
+/*.md
+!/README.md
