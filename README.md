@@ -84,9 +84,41 @@ without changing the UI.
 
 ---
 
+## Branching model
+
+```
+main                          untouched template — the baseline every diff is read against
+│
+├── release/week1             Week 1 deliverable — UI layer
+│   └── feature/step-N-…      one branch per step
+│
+└── release/week2             Week 2 deliverable — data layer
+```
+
+| Branch | Step |
+|---|---|
+| `feature/step-0-setup` | Version catalog, navigation-compose, Coil, BOM bump |
+| `feature/step-1-domain-model` | `Pokemon`, `PokemonType`, `Stat` |
+| `feature/step-2-sample-data` | `SampleData` |
+| `feature/step-3-type-colors` | The 18 type colours |
+| `feature/step-4-list-screen` | Grid, card, type pill |
+| `feature/step-5-detail-screen` | Header, artwork, stat bars |
+| `feature/step-6-navigation` | `NavHost` |
+
+**Honest note on process:** steps 0–6 were built as one linear history on
+`release/week1`; the `feature/*` branches above mark each step's commit after the
+fact, so they are readable checkpoints rather than merged pull requests. From
+**step 7 onward** each step is developed on its own branch and merged into
+`release/week1` through a pull request.
+
+One commit per step throughout, with the reasoning in the commit message rather
+than just the change — `git log` is meant to read as a record of decisions.
+
+---
+
 # Week 1 — UI Layer
 
-**Branch:** `week1/compose-ui-navigation`
+**Branch:** `release/week1`
 **Data:** hardcoded, 5 Pokémon. No networking, no ViewModel, no repository.
 
 ### Goal
@@ -178,7 +210,7 @@ colour, and that pill becomes invisible. Only running the screen showed it.
 
 # Week 2 — Data Layer
 
-**Branch:** `week2/api-mvvm`
+**Branch:** `release/week2`
 **Data:** [PokéAPI](https://pokeapi.co) — free, no auth.
 
 ### Goal
