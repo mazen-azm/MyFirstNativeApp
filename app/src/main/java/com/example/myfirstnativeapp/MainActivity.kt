@@ -4,8 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.example.myfirstnativeapp.data.SampleData
-import com.example.myfirstnativeapp.ui.PokemonListScreen
+import com.example.myfirstnativeapp.navigation.AppNavigation
 import com.example.myfirstnativeapp.ui.theme.MyFirstNativeAppTheme
 
 /**
@@ -13,8 +12,8 @@ import com.example.myfirstnativeapp.ui.theme.MyFirstNativeAppTheme
  * via the MAIN/LAUNCHER intent-filter. Flutter: ≈ main.dart, except `main()` is
  * found by the toolchain rather than declared in a manifest.
  *
- * Kept deliberately thin: set the theme, show a screen. Anything more belongs in a
- * composable, where it can be previewed.
+ * Deliberately thin: set the theme, hand off to the navigation graph. Anything
+ * more belongs in a composable, where it can be previewed.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -22,11 +21,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MyFirstNativeAppTheme {
-                PokemonListScreen(
-                    pokemons = SampleData.pokemons,
-                    // Wired up in Step 6, when navigation exists.
-                    onPokemonClick = { },
-                )
+                AppNavigation()
             }
         }
     }
