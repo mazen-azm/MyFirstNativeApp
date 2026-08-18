@@ -38,7 +38,17 @@ interface PokeApi {
     ): PokemonDetailDto
 
     companion object {
-        const val BASE_URL = "https://pokeapi.co/api/v2/"
+        /**
+         * Our own API, running on the development machine.
+         *
+         * 10.0.2.2 is how the Android emulator addresses the host — not localhost,
+         * which from inside the emulator means the emulator itself.
+         *
+         * PokeApi.BASE_URL was https://pokeapi.co/api/v2/ and the app worked against
+         * it unchanged in principle: our API publishes the same response shapes, so
+         * this constant is the only thing that had to move.
+         */
+        const val BASE_URL = "http://10.0.2.2:3000/api/"
         const val DEFAULT_PAGE_SIZE = 20
     }
 }
